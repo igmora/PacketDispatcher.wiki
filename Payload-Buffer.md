@@ -20,4 +20,15 @@ Initially all available blocks are arranged in a free list. Pointer to its first
 Unlike writes, reads happen in the direct order. That is, the first block of the chain is read first. To perform the read operation the reading module provides the address of the first block of the linked list that it needs. This happens on the first clock cycle. On the next clock cycle the Payload Buffer provides the requested data. At the same time it gets ready for providing data from the next block on the next clock cycle. Additionally, on the next clock cycle after each read operation the previous block is modified in one of the following ways:
 * If `ttl` is greater than 0, `ttl` is reduced by 1.
 * if `ttl` is 0, the previous block is returned to the free list (the `nextPtr` field of the block is set to the value of `freePtr` and `freePtr` is set to the address of the block).
-This block modification allows to limit the number of times a block can be read and reuse once it expires. Such automatic memory management is possible, because in a static functional reactive program the number of data consumers is known in advance.
+This block modification allows to limit the number of times a block can be read and reuse once it expires. Such automatic memory management is possible, because for a static functional reactive program the number of data consumers is known in advance.
+
+# Implementation
+We implemented the Payload Buffer module in SystemVerilog, tested it and synthesized. The module is based on block-RAM which is available in Intel FPGAs. The resource utilization of the module with 4096 blocks is shown in the table below:
+
+| Resource                   | Utilization                 |
+|----------------------------|-----------------------------|
+| ALMs                       | 54 / 41,910 ( < 1 % )       |
+| Total registers	     | 36                          |
+| Total block memory bits    | 208,896 / 5,662,720 ( 4 % ) |
+
+Since 4096 blocks allow to store 32 * 4096 = 131,072 bits of useful data, the overhead of this buffer is (208,896 - 131,072) / 131,072 = 59%.
