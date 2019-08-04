@@ -1,5 +1,5 @@
 # Introduction
-By design our system supports packets of arbitrary length. This property allows strings and arrays to be stream items. Some modules, such as reorder, merge, and hold/snapshot engines may delay a number of packets for some time, so each of these module has to have a buffer, allowing to store multiple packets with the longest payload possible, which makes them quite big. Having a few big buffers in different modules may lead to inefficient memory usage. Moreover, those modules do not even need to have access to payload, so sending payload to them makes bus usage inefficient. That is why it makes sense to pass only packet headers to those modules and keep payload in a centralized storage until it is time to process it.
+By design our architecture supports packets of arbitrary length. This property allows strings and arrays to be stream items. Some modules, such as reorder, merge, and hold/snapshot engines may delay a number of packets for some time. Thus, each of these module has to have a buffer, allowing to store multiple packets with the longest payload possible, which makes them quite big. Having a few big buffers in different places may lead to inefficient memory usage. Moreover, those modules do not even need to have access to payload, so sending payload to them makes bus usage inefficient. That is why it makes sense to pass only packet headers to those modules and keep payload in a centralized storage until it is time to process it.
 
 Using regular block-RAM for storing payload contiguously poses a problem of segmentation. Once a packet is processed, its payload can be removed, and since packets are processed out of order, this removal can happen from any part of the buffer. This will make a hole, which can be too big or too small for efficiently storing new payload.
 
@@ -26,9 +26,9 @@ Resource utilization of the module with 4096 blocks and 32-bit data section is f
 | Total registers	     | 36                          |
 | Total block memory bits    | 208,896 / 5,662,720 ( 4 % ) |
 
-* Overhead for storing metadata is 59% for 32-bit data section
+Since 4096 blocks allow to store 32 * 4096 = 131,072 bits of useful data, the metadata overhead of this buffer is (208,896 - 131,072) / 131,072 = 59%.
 
-# Module operation
+# Operation
 
 ## Write transaction
 Initially all available blocks are arranged in a free list. Pointer to its first element is stored in a dedicated register called `freePtr`. In order to allow writing `data` and `nextPtr` fields during the same clock cycle, writing to the buffer happens in the reverse order (starting from the last chunk of payload). When the buffer receives the last chunk (last chunk goes first), it takes the first element of the free list and updates `freePtr`, making it to point to the next element of the free list. Each next chunk of payload are written in the same manner, but `nextPtr` field of its block is set to the address of the previously written block. The `freePtr` value is available for the module that writes to Payload Buffer, so that this module can record the address of the first payload chunk (which is written last), allowing to traverse all the blocks of the created linked list during the read operation later. 
