@@ -3,7 +3,22 @@ By design our system supports packets of arbitrary length. This property allows 
 
 Using just a regular block-RAM for storing payload contiguously poses a problem of segmentation. Once a packet is processed, its payload can be removed. Since packets are processed out of order, this removal can happen from any part of the buffer. This will make a hole, which can be too big or too small for efficiently storing new incoming payload.
 
-To address this issue we decided to split the buffer into blocks that contain 32 bits of data and some additional metadata. These blocks can be arranged in a linked list, so that when payload longer than 32 bits needs to be saved, it can be done in multiple blocks that are not necessarily stored contiguously. The table below shows the fields that each block has.
+To address this issue we decided to split the buffer into blocks that contain 32 bits of data and some additional metadata. These blocks can be arranged in a linked list, so that when payload longer than 32 bits needs to be saved, it can be done in multiple blocks that are not necessarily stored contiguously. We named the module responcidble for this logic `PayloadBuffer`.
+
+# Features
+Our implementation of `PayloadBuffer` has the following features:
+
+* Two types of transactions are supported: read and write
+* The read transaction can be destructive (i. e. it can free up blocks)
+* Either a read or a write transaction can be made at a time
+* Reading a chain of N blocks requires N+1 clock cycles
+* Writing a chain of N blocks requires N clock cycles
+* No idle clock cycles are needed between any two transactions
+* isFull signal allows to detect when the buffer has no more space
+* Buffer size can be easily changed
+* Overhead for storing metadata is 59%
+
+Resource utilization for our module is following:
 
 | Field name    |Field length, bits | Description |
 | ------------- | ----------------- | ----------- |
@@ -25,10 +40,6 @@ This block modification allows to limit the number of times a block can be read 
 # Implementation
 We implemented the Payload Buffer module in SystemVerilog, tested it and synthesized. The module is based on block-RAM which is available in Intel FPGAs. The resource utilization of the module with 4096 blocks is shown in the table below:
 
-| Resource                   | Utilization                 |
-|----------------------------|-----------------------------|
-| ALMs                       | 54 / 41,910 ( < 1 % )       |
-| Total registers	     | 36                          |
-| Total block memory bits    | 208,896 / 5,662,720 ( 4 % ) |
+
 
 Since 4096 blocks allow to store 32 * 4096 = 131,072 bits of useful data, the overhead of this buffer is (208,896 - 131,072) / 131,072 = 59%.
