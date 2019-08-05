@@ -3,20 +3,23 @@ By design our architecture supports packets of arbitrary length. This property a
 
 Using regular block-RAM for storing payload contiguously poses a problem of segmentation. Once a packet is processed, its payload can be removed, and since packets are processed out of order, this removal can happen from any part of the buffer. This will make a hole, which can be too big or too small for efficiently storing new payload.
 
-To address this issue we split the buffer into blocks that contain 32 bits of data and some additional metadata. These blocks can be arranged in a linked list, so that when payload longer than 32 bits needs to be saved, this is done in multiple blocks that are connected in a chain and are not necessarily stored contiguously. We named the module responsible for this linked list logic `PayloadBuffer`.
+To address this issue we store payload in the block-RAM-based buffer as blocks that contain 32 bits of data and some additional metadata. These blocks can be arranged in a linked list, so that when payload longer than 32 bits needs to be saved, this is done in multiple blocks that are connected in a chain and are not necessarily stored contiguously. We named the module responsible for this linked list logic `PayloadBuffer`.
 
 # Features
 Our implementation of `PayloadBuffer` has the following features:
 
 * Two types of transactions are supported: read and write
+* The buffer automatically chooses the address for writing data
+* Only address of the first block needs to be provided to read the whole chain
 * The read transaction can be destructive (i. e. it can free up blocks)
+* The module works as a salve (it does not initiate transactions)
 * Either a read or a write transaction can be made at a time
 * Reading data from N blocks requires N+1 clock cycles
 * Writing data to N blocks requires N clock cycles
 * No idle clock cycles are needed between any two transactions
 * All outputs of the module are registered
 * isFull signal allows to detect when the buffer has no more space
-* Buffer size and data section width are parametrized and can be easily changed
+* Buffer size and data section width are parametrized, so they can be easily changed
 
 Resource utilization of the module with 4096 blocks and 32-bit data section is following:
 
@@ -30,8 +33,19 @@ Since 4096 blocks allow to store 32 * 4096 = 131,072 bits of useful data, the me
 
 # Operation
 
+## Data and metadata stored in the buffer
+To better understand how to work with the buffer, it useful to know what metadata is kept inside of it. The table below show what fields each block has:
+
+| Field name  | Visible to user | Length, bits | Description |
+| ----------- | ----------------| -------------| ----------- |
+| `data`      | yes             | 32           | chunk of payload stored in the block |
+| `nextPtr`   | no              | 12           | pointer to the next block (its length depends on the maximum number of blocks) |
+| `isLast`    | yes             | 1            | flag showing whether this block is the last in a chain |
+| `ttl`       | yes             | 4            | time-to-live value showing how many times this block can be read before being destroyed |
+| `byteCount` | yes             | 2            | number of bytes that are valid in the data section of this block (it makes sense to use it only for the last block of a chain) |
+
 ## Write transaction
-Initially all available blocks are arranged in a free list. Pointer to its first element is stored in a dedicated register called `freePtr`. In order to allow writing `data` and `nextPtr` fields during the same clock cycle, writing to the buffer happens in the reverse order (starting from the last chunk of payload). When the buffer receives the last chunk (last chunk goes first), it takes the first element of the free list and updates `freePtr`, making it to point to the next element of the free list. Each next chunk of payload are written in the same manner, but `nextPtr` field of its block is set to the address of the previously written block. The `freePtr` value is available for the module that writes to Payload Buffer, so that this module can record the address of the first payload chunk (which is written last), allowing to traverse all the blocks of the created linked list during the read operation later. 
+Writing to the buffer happens in the reverse order (i. e. starting from the last chunk of payload). To start a write transaction the master device has to assert `enable` and `readWrite` signals. On the same clock cycle it must provide the last chunk of payload trough the `wrBus.data` port as well as the following signals: `wrBus.ttl`, `wrBus.byteCount`, `wrBus.isLast`. For proper buffer operation, the value of `wrBus.ttl` must be the same for all blocks in a chain. `wrBus.isLast` flag must be `1` for the first written block (which is the last in a linked list) and `0` for all following blocks. The buffer automatically decides where to write the data, so the master does not need to provide any addresses. On the next clock cycles the other chunks are written in the same manner. On the clock cycle when the master writes the first chunk of payload (which is written last), it should capture the value of the `wrBus.address` signal, which points to the head of the linked list that has just been created. This value can be later used to read and/or remove that linked list. Right on the next clock cycle any new transaction can be initiated.
 
 ## Normal read transaction
 Unlike writes, reads happen in the direct order. That is, the first block of the chain is read first. To perform the read operation the reading module provides the address of the first block of the linked list that it needs. This happens on the first clock cycle. On the next clock cycle the Payload Buffer provides the requested data. At the same time it gets ready for providing data from the next block on the next clock cycle. Additionally, on the next clock cycle after each read operation the previous block is modified in one of the following ways:
@@ -44,11 +58,5 @@ This block modification allows to limit the number of times a block can be read 
 # Implementation details
 We implemented the Payload Buffer module in SystemVerilog, tested it and synthesized. The module is based on block-RAM which is available in Intel FPGAs.
 
+# Implementation details
 
-| Field name    |Field length, bits | Description |
-| ------------- | ----------------- | ----------- |
-| `data`        | 32                | chunk of payload stored in the block |
-| `nextPtr`     | 12                | pointer to the next block (its length depends on the maximum number of blocks) |
-| `isLast`      | 1                 | flag showing whether this block is the last in a chain |
-| `ttl`         | 4                 | time-to-live value, showing how many times this block can be read before being destroyed |
-| `byteCount`   | 2                 | number of bytes that are valid in the data section of this node (it makes sense to use it only for the last node of a chain) |
