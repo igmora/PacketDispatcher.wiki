@@ -11,7 +11,7 @@ Our implementation of `PayloadBuffer` has the following features:
 * Two types of transactions are supported: read and write
 * The buffer automatically chooses the address for writing data
 * Only address of the first block needs to be provided to read the whole chain
-* The read transaction can be destructive (i. e. it can free up blocks)
+* Read transactions can be destructive (i. e. they can free up blocks)
 * The module works as a salve (it does not initiate transactions)
 * Either a read or a write transaction can be made at a time
 * Reading data from N blocks requires N+1 clock cycles
