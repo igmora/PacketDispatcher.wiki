@@ -44,6 +44,11 @@ To better understand how to work with the buffer, it useful to know what metadat
 | `ttl`       | yes             | 4            | time-to-live value showing how many times this block can be read before being destroyed |
 | `byteCount` | yes             | 2            | number of bytes that are valid in the data section of this block (it makes sense to use it only for the last block of a chain) |
 
+## Reset
+**TBD**
+
+(I think we need to implement a memory initializer working during reset, instead of using memory initialization file. This new reset operation will be different from what it is now, so I see no reason to describe it)
+
 ## Write transaction
 Writing to the buffer happens in the reverse order (i. e. starting from the last chunk of payload). To start a write transaction the master device has to assert `enable` and `readWrite` signals. On the same clock cycle it must provide the last chunk of payload trough the `wrBus.data` port as well as the following signals: `wrBus.ttl`, `wrBus.byteCount`, `wrBus.isLast`. For proper buffer operation, the value of `wrBus.ttl` must be the same for all blocks in a chain. `wrBus.isLast` flag must be `1` for the first written block (which is the last in a linked list) and `0` for all following blocks. The buffer automatically decides where to write the data, so the master does not need to provide any addresses. On the next clock cycles the other chunks are written in the same manner. On the clock cycle when the master writes the first chunk of payload (which is written last), it should capture the value of the `wrBus.address` signal, which points to the head of the linked list that has just been created. This value can be later used to read and/or remove that linked list. Right on the next clock cycle any new transaction can be initiated. If, before the write transaction, `wrBus.capacity` value is less than the number of blocks that the master is going to write, the write transaction should be delayed until another master frees up the enough space. 
 
