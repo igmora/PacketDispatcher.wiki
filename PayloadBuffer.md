@@ -18,7 +18,7 @@ Our implementation of `PayloadBuffer` has the following features:
 * Writing data to N blocks requires N clock cycles
 * No idle clock cycles are needed between any two transactions
 * All outputs of the module are registered
-* `capacity` signal allows to estimate whether the buffer has enough space for a particular payload
+* The `capacity` signal allows to estimate whether the buffer has enough space for a particular payload
 * Buffer size and data section width are parametrized, so they can be easily changed
 
 Resource utilization of the module with 4096 blocks and 32-bit data section is following:
