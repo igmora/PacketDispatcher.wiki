@@ -25,8 +25,8 @@ Resource utilization of the module with 4096 blocks and 32-bit data section is f
 
 | Resource                   | Utilization                 |
 |----------------------------|-----------------------------|
-| ALMs                       | 54 / 41,910 ( < 1 % )       |
-| Total registers	     | 36                          |
+| ALMs                       | 74 / 41,910 ( < 1 % )       |
+| Total registers	     | 49                          |
 | Total block memory bits    | 208,896 / 5,662,720 ( 4 % ) |
 
 Since 4096 blocks allow to store 32 * 4096 = 131,072 bits of useful data, the metadata overhead of this buffer is (208,896 - 131,072) / 131,072 = 59%.
