@@ -51,9 +51,9 @@ Writing to the buffer happens in the reverse order (i. e. starting from the last
 During the normal read transaction master reads blocks from the buffer without changing them in any way. Unlike writes, reads happen in the direct order. That is, the first block of the chain is read first. To perform a read transaction, the master has to assert the `enable` and deassert the `readWrite` signals. On the same clock cycle it provides the address of the first block using the `rdBus.address` port. It also needs to assert `rdBus.isFirst` signal to indicate that this is the stage of address providing. Addresses of the following blocks are derived automatically, so the master does not need to provide them. On the next clock cycle the master deasserts `rdBus.isFirst`. During the same cycle, the buffer provides the data from the first block using the `rdBus.data` port. Along with the data it also provides such metadata as: `rdBus.byteCount` and `rdBus.isLast`. if `rdBus.isLast` is `1`, master reads the next block on the next clock cycle. The reading process continues until the `rdBus.isLast` signal is asserted by the slave. On the next clock cycle the transaction has to be finished by deasserting `enable` or a new transaction has to be initiated.
 
 ## Destructive read transaction
+A destructive read transaction is similar to a normal one, except that it additionally does one of the two following operations for each block in a chain:
+* If `ttl` of the block being read is greater than `0`, its `ttl` is reduced by `1`.
+* if `ttl` of that block is `0`, the block is marked as free and it may be reused by further write transactions. From that moment, the current block must not be read anymore, unless it is a part of a new linked list created by a write transaction.
 
-# Implementation details
-We implemented the Payload Buffer module in SystemVerilog, tested it and synthesized. The module is based on block-RAM which is available in Intel FPGAs.
-
-# Implementation details
+The process of initiating a destructive read is the same as for the normal read, except that the `rdBus.isDestructive` signal has to be asserted during the whole transaction.
 
